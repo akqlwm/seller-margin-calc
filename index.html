@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>스마트스토어·쿠팡 수수료와 순이익 계산기</title>
+<meta name="description" content="판매가와 원가를 넣으면 스마트스토어·쿠팡 수수료, 정산 예정액, 순이익, 마진율을 브라우저에서 바로 계산합니다.">
+<style>
+:root{--ink:#1d1d1b;--bg:#f7f6f2;--acc:#0b6e4f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:break-word;font-variant-numeric:tabular-nums}
+main{max-width:520px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:26px;line-height:1.35;margin:0 0 12px}
+h2{font-size:19px;margin:40px 0 12px}
+p{margin:0 0 12px}
+label{display:block;font-weight:600;font-size:14px;margin:16px 0 4px}
+input,select{width:100%;min-height:48px;padding:8px 12px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--ink);border-radius:6px}
+button,a.btn{display:block;width:100%;min-height:48px;padding:12px;margin-top:20px;font:inherit;font-weight:700;text-align:center;text-decoration:none;color:var(--bg);background:var(--acc);border:0;border-radius:6px;cursor:pointer}
+table{width:100%;border-collapse:collapse}
+td{padding:8px 0;border-bottom:1px solid var(--ink)}
+td+td{text-align:right;font-weight:600;white-space:nowrap}
+#note{margin-top:12px}
+.big{font-size:44px;font-weight:800;color:var(--acc);line-height:1.2}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<p><a href="https://akqlwm.github.io/" style="color:inherit;text-decoration:none;font-size:14px;font-weight:600">← 무료 도구 모음</a></p>
+<h1>스마트스토어·쿠팡<br>수수료와 순이익 계산기</h1>
+<p>주문 1건의 금액을 넣으면 수수료를 뺀 정산 예정액과 남는 돈을 바로 보여줍니다. 입력한 값은 이 브라우저 안에서만 계산합니다.</p>
+
+<label for="ch">판매 채널</label>
+<select id="ch"><option value="ss">스마트스토어</option><option value="cp">쿠팡</option></select>
+
+<div id="ssBox">
+<label for="grade">매출 등급 (Npay 수수료)</label>
+<select id="grade"><option value="0.01947">영세 1.947%</option><option value="0.02563">중소1 2.563%</option><option value="0.02728">중소2 2.728%</option><option value="0.03003">중소3 3.003%</option><option value="0.0363" selected>일반 3.630%</option></select>
+<label for="path">유입 경로 (판매수수료)</label>
+<select id="path"><option value="0.03">일반 3%</option><option value="0.01">판매자마케팅 링크 1%</option></select>
+</div>
+
+<div id="cpBox" hidden>
+<label for="rate">카테고리 판매수수료율 (%, 4~10.9)</label>
+<input id="rate" inputmode="decimal" value="10.9">
+<label for="vat">위 요율의 부가세</label>
+<select id="vat"><option value="1.1">별도 (1.1을 곱해 계산)</option><option value="1">포함</option></select>
+<label for="cnt">이번 달 서비스 이용료를 나눌 주문 수</label>
+<input id="cnt" inputmode="numeric" placeholder="월 상품매출 100만원 이상일 때만 입력">
+</div>
+
+<label for="price">판매가 (개당, 원)</label><input id="price" inputmode="numeric">
+<label for="qty">수량</label><input id="qty" inputmode="numeric" value="1">
+<label for="ship">고객이 결제한 배송비</label><input id="ship" inputmode="numeric" placeholder="0">
+<label for="off">즉시할인 (주문 합계)</label><input id="off" inputmode="numeric" placeholder="0">
+<label for="cost">원가 (개당)</label><input id="cost" inputmode="numeric" placeholder="0">
+<label for="courier">내가 내는 택배비</label><input id="courier" inputmode="numeric" placeholder="0">
+<label for="pack">포장비</label><input id="pack" inputmode="numeric" placeholder="0">
+<button id="go" type="button">계산하기</button>
+<p id="err" role="alert"></p>
+
+<section id="out" hidden>
+<h2>순이익</h2>
+<div class="big" id="profit"></div>
+<p id="margin"></p>
+<table id="rows"></table>
+<p id="note"></p>
+</section>
+
+<section>
+<h2>주문이 여러 건이라면</h2>
+<p>정산 대사 엑셀은 주문 500건까지 채널별 수수료와 순이익을 모으고, 실제 입금액과 100원 이상 차이 나는 주문을 표시합니다. 쿠팡 주 정산의 30% 보류분도 따로 추적합니다.</p>
+<p><strong>단품 19,900원 · 급여 시트 묶음 29,900원</strong></p>
+<a class="btn" id="buy" hidden>구매하기</a>
+<a class="btn" id="mail" hidden>이메일로 문의하기</a>
+</section>
+<p>요율은 2026-12-29 확인 기준입니다. 실제 정산액은 판매자센터 정산 내역을 따르며, 세금 신고는 다루지 않습니다.</p>
+</main>
+<script>
+const BUY_URL='';
+const CONTACT_EMAIL='elzpal09@gmail.com';
+const $=id=>document.getElementById(id);
+if(/^https:\/\//.test(BUY_URL)){$('buy').href=BUY_URL;$('buy').hidden=false}
+if(CONTACT_EMAIL){$('mail').href='mailto:'+CONTACT_EMAIL;$('mail').hidden=false}
+const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
+const rnd=n=>Math.round(n+1e-7);
+function num(id,def){const v=$(id).value.replace(/[,\s]/g,'');if(v==='')return def;const n=Number(v);return Number.isFinite(n)&&n>=0?n:NaN}
+$('ch').onchange=()=>{const cp=$('ch').value==='cp';$('cpBox').hidden=!cp;$('ssBox').hidden=cp;$('out').hidden=true};
+$('go').onclick=()=>{
+  const cp=$('ch').value==='cp';
+  const price=num('price',NaN),qty=num('qty',NaN),ship=num('ship',0),off=num('off',0),cost=num('cost',0),courier=num('courier',0),pack=num('pack',0),rate=num('rate',NaN),cnt=num('cnt',0);
+  let msg='';
+  if(!(price>0)||!(qty>0))msg='판매가와 수량을 숫자로 넣어 주세요.';
+  else if([ship,off,cost,courier,pack].some(Number.isNaN)||(cp&&(Number.isNaN(cnt)||!(rate>=0&&rate<=100))))msg='0 이상의 숫자만 넣어 주세요.';
+  else if(off>price*qty)msg='즉시할인이 상품금액보다 큽니다.';
+  $('err').textContent=msg;
+  if(msg){$('out').hidden=true;return}
+  const goods=price*qty-off,paid=goods+ship;
+  const fees=cp
+    ?[['쿠팡 판매수수료',rnd(paid*rate/100*Number($('vat').value))],['서비스 이용료 배분',cnt>=1?rnd(55000/cnt):0]]
+    :[['Npay 수수료',rnd(paid*Number($('grade').value))],['판매수수료',rnd(goods*Number($('path').value))]];
+  const settle=paid-fees.reduce((a,f)=>a+f[1],0);
+  const costs=[['원가',cost*qty],['택배비',courier],['포장비',pack]];
+  const profit=settle-costs.reduce((a,f)=>a+f[1],0);
+  $('profit').textContent=won(profit);
+  $('margin').textContent='마진율 '+(paid?(profit/paid*100).toFixed(1):'0.0')+'% (결제금액 대비)';
+  const t=$('rows');t.textContent='';
+  [['결제금액',paid],...fees,['정산 예정액',settle],...costs].forEach(([k,v])=>{const r=t.insertRow();r.insertCell().textContent=k;r.insertCell().textContent=won(v)});
+  $('note').textContent=cp?'주 정산은 정산액의 70%를 지급하고 30%는 보류 후 월 단위로 합산해 지급합니다.':'일반 정산은 구매확정 다음 영업일에 입금됩니다.';
+  $('out').hidden=false;
+};
+</script>
+</body>
+</html>
